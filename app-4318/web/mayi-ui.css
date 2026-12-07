@@ -1,0 +1,305 @@
+/*
+ * 麻衣 Atelier 1.1 视觉移植样式
+ * 宿主容器使用 class="mayi-ui"，浅色加 data-theme="light"。
+ * 外壳与内容配色来自发行版 StudioRoot 的 DC/JB 默认主题分支。
+ * 控件沿用原版的典型尺寸。类名、通用组件映射、键盘焦点、触屏命中区
+ * 和下列局部规则为跨应用适配。可在宿主样式中覆盖 --mayi-* 变量。
+ */
+.mayi-ui {
+  color-scheme: dark;
+  --mayi-shell: #191919;
+  --mayi-shell-ink: #fff;
+  --mayi-bg: #000;
+  --mayi-surface: #1d1d1d;
+  --mayi-raised: #232329;
+  --mayi-text: #fafafa;
+  --mayi-secondary: #c3c3c3;
+  --mayi-muted: #969696;
+  --mayi-weak: #8c8c8c;
+  --mayi-line: #ffffff14;
+  --mayi-line-strong: #ffffff24;
+  --mayi-hover: #ffffff0f;
+  --mayi-error: #e46b65;
+  --mayi-success: #49a87a;
+  --mayi-warning: #b28a42;
+  --mayi-primary: #ededed;
+  --mayi-on-primary: #202020;
+  --mayi-focus: #a7a7b4;
+  --mayi-menu-shadow: 0 10px 28px #0000004d;
+  --mayi-dialog-shadow: 0 24px 80px #0006;
+  --mayi-backdrop: #0000008c;
+  --mayi-ease: cubic-bezier(.32, .72, 0, 1);
+  color: var(--mayi-text);
+  font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
+.mayi-ui[data-theme="light"] {
+  color-scheme: light;
+  --mayi-shell: #fff;
+  --mayi-shell-ink: #171717;
+  --mayi-bg: #f6f6f6;
+  --mayi-surface: #fff;
+  --mayi-raised: #fff;
+  --mayi-text: #171717;
+  --mayi-secondary: #484848;
+  --mayi-muted: #707070;
+  --mayi-weak: #707070;
+  --mayi-line: #dadada;
+  --mayi-line-strong: #bebebe;
+  --mayi-hover: #f1f1f1;
+  --mayi-error: #af5551;
+  --mayi-success: #3a7d5c;
+  --mayi-warning: #8a6c37;
+  --mayi-primary: #171717;
+  --mayi-on-primary: #fff;
+  --mayi-focus: #57575e;
+  --mayi-menu-shadow: 0 10px 28px #0000001a;
+  --mayi-dialog-shadow: 0 24px 80px #00000026;
+  --mayi-backdrop: #0005;
+}
+
+/* 外壳、内容、面板均可单独选用。布局尺寸交给宿主应用。 */
+.mayi-ui .ui-shell {
+  background: var(--mayi-shell);
+  color: var(--mayi-shell-ink);
+}
+
+.mayi-ui .ui-content {
+  min-inline-size: 0;
+  border-radius: 18px;
+  background: var(--mayi-bg);
+  color: var(--mayi-text);
+}
+
+.mayi-ui .ui-panel {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: 16px;
+  border: 1px solid var(--mayi-line);
+  border-radius: 17px;
+  background: var(--mayi-surface);
+  color: var(--mayi-text);
+}
+
+.mayi-ui .ui-title {
+  margin-block: 0;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: -.045em;
+}
+
+.mayi-ui .ui-meta {
+  color: var(--mayi-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mayi-ui :is(.ui-nav-item, .ui-button, .ui-icon-button, .ui-field, .ui-menu-item) {
+  box-sizing: border-box;
+  font-family: inherit;
+  transition: color 120ms var(--mayi-ease), background-color 120ms var(--mayi-ease),
+    border-color 120ms var(--mayi-ease);
+}
+
+.mayi-ui :is(.ui-nav-item, .ui-button, .ui-icon-button, .ui-menu-item) {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.mayi-ui .ui-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7.2px;
+  background: transparent;
+  color: color-mix(in srgb, var(--mayi-shell-ink) 58%, transparent);
+  text-align: start;
+  font-size: 13px;
+  font-weight: 430;
+}
+
+.mayi-ui .ui-nav-item > svg {
+  flex: 0 0 auto;
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.mayi-ui .ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 36px;
+  padding: 8px 16px;
+  border: 1px solid var(--mayi-line-strong);
+  border-radius: 9px;
+  background: var(--mayi-surface);
+  color: var(--mayi-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.mayi-ui .ui-button--primary {
+  border-color: transparent;
+  background: var(--mayi-primary);
+  color: var(--mayi-on-primary);
+}
+
+.mayi-ui .ui-icon-button {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mayi-secondary);
+}
+
+.mayi-ui .ui-icon-button > svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.mayi-ui .ui-field {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--mayi-line-strong);
+  border-radius: 9px;
+  background: var(--mayi-surface);
+  color: var(--mayi-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.mayi-ui .ui-field::placeholder {
+  color: var(--mayi-muted);
+  opacity: 1;
+}
+
+.mayi-ui .ui-field[aria-invalid="true"] {
+  border-color: var(--mayi-error);
+}
+
+.mayi-ui .ui-menu {
+  box-sizing: border-box;
+  inline-size: max-content;
+  min-inline-size: min(144px, 100%);
+  max-inline-size: 100%;
+  padding: 6px;
+  border: 1px solid var(--mayi-line-strong);
+  border-radius: 14px;
+  background: var(--mayi-raised);
+  color: var(--mayi-text);
+  box-shadow: var(--mayi-menu-shadow);
+}
+
+.mayi-ui .ui-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mayi-ui dialog.ui-dialog {
+  box-sizing: border-box;
+  inline-size: min(420px, calc(100% - 32px));
+  max-block-size: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  overflow: auto;
+  border: 1px solid var(--mayi-line-strong);
+  border-radius: 20px;
+  background: var(--mayi-raised);
+  color: var(--mayi-text);
+  box-shadow: var(--mayi-dialog-shadow);
+}
+
+.mayi-ui dialog.ui-dialog::backdrop {
+  background: var(--mayi-backdrop);
+}
+
+.mayi-ui .ui-dialog-title {
+  margin: 0 0 20px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.mayi-ui .ui-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 24px;
+}
+
+@media (hover: hover) {
+  .mayi-ui .ui-nav-item:hover:not(:disabled, [aria-disabled="true"]) {
+    color: color-mix(in srgb, var(--mayi-shell-ink) 82%, transparent);
+  }
+
+  .mayi-ui :is(.ui-button, .ui-icon-button, .ui-menu-item):hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: var(--mayi-hover);
+    color: var(--mayi-text);
+  }
+
+  .mayi-ui .ui-button--primary:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: color-mix(in srgb, var(--mayi-primary) 92%, var(--mayi-on-primary));
+    color: var(--mayi-on-primary);
+  }
+}
+
+.mayi-ui .ui-nav-item[aria-current="page"],
+.mayi-ui .ui-nav-item[aria-current="page"]:hover {
+  color: var(--mayi-shell-ink);
+}
+
+.mayi-ui .ui-menu-item:focus-visible {
+  background: var(--mayi-hover);
+}
+
+.mayi-ui :is(.ui-nav-item, .ui-button, .ui-icon-button, .ui-field, .ui-menu-item):focus-visible {
+  outline: 2px solid var(--mayi-focus);
+  outline-offset: 2px;
+}
+
+.mayi-ui :is(.ui-nav-item, .ui-button, .ui-icon-button, .ui-field, .ui-menu-item):is(:disabled, [aria-disabled="true"]) {
+  opacity: .35;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .mayi-ui :is(.ui-nav-item, .ui-button, .ui-menu-item) {
+    min-block-size: 44px;
+  }
+
+  .mayi-ui .ui-icon-button {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mayi-ui :is(.ui-nav-item, .ui-button, .ui-icon-button, .ui-field, .ui-menu-item) {
+    transition: none;
+  }
+}

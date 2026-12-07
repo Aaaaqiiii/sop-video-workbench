@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN" class="mayi-ui" data-theme="dark">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191919"><title>工序教学视频制作工作台</title><script type="module" src="/appearance.js"></script><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/mayi-ui.css"><link rel="stylesheet" href="/workspace.css"><link rel="stylesheet" href="/production.css"><link rel="icon" href="data:,"></head>
+<body>
+<header class="top ui-shell"><div class="top-inner"><a class="brand" href="/" aria-label="工序教学视频制作工作台，项目首页"><span class="mark" aria-hidden="true"></span>工序教学视频制作工作台</a><div class="role" id="signedIn" hidden><span id="signedName"></span><a id="accountLink" href="/account">账号管理</a><button type="button" id="signOut" class="ui-button">退出</button></div>
+<div id="appearance"></div></div></header>
+<main class="ui-content">
+<div id="notice" hidden><span id="noticeMessage" role="status" aria-live="polite"></span><button type="button" id="closeNotice" aria-label="关闭提示" title="关闭提示">×</button></div>
+<section id="home" hidden><div class="page-head"><h1 class="ui-title">项目工作台</h1><div class="actions"><button id="homeAiSettings" class="ui-button" aria-haspopup="dialog" hidden>DeepSeek 设置</button><button id="newFolder" class="ui-button">＋ 新建机型</button><button class="primary ui-button ui-button--primary" id="newProject">＋ 新建项目</button></div></div>
+<section class="library"><div class="card-head"><div><a id="folderBack" href="/" hidden>返回机型列表</a><h2><span id="libraryTitle">机型文件夹</span> <small id="projectCount"></small></h2></div><input id="search" type="search" placeholder="搜索机型或项目" aria-label="搜索机型或项目" class="ui-field"></div><div id="projectList"></div></section><details id="trash" class="card" hidden><summary>回收站 <small id="trashCount"></small></summary><div class="pad"><p class="hint">移入回收站满 7 天后自动删除。</p><div id="trashItems"></div></div></details></section>
+<dialog id="deleteDialog" aria-labelledby="deleteTitle" class="ui-dialog"><form id="deleteForm"><h2 id="deleteTitle" class="ui-dialog-title"></h2><p id="deleteMessage"></p><p id="deleteError" role="alert" hidden></p><div class="actions ui-dialog-actions"><button id="cancelDelete" type="button" autofocus class="ui-button">取消</button><button id="confirmDelete" class="danger ui-button">移入回收站</button></div></form></dialog>
+<dialog id="folderDialog" aria-labelledby="folderTitle" class="ui-dialog"><form id="folderForm"><h2 id="folderTitle" class="ui-dialog-title">新建机型</h2><label>机型名称<input id="folderName" maxlength="80" required class="ui-field"></label><div class="actions ui-dialog-actions"><button type="button" id="cancelFolder" class="ui-button">取消</button><button class="primary ui-button ui-button--primary">创建文件夹</button></div></form></dialog>
+<dialog id="createDialog" aria-labelledby="createTitle" class="ui-dialog"><form id="createForm"><h2 id="createTitle" class="ui-dialog-title">新建实拍项目</h2><label>所属机型<select id="model" class="ui-field"></select></label><label id="newModelLabel" hidden>新机型名称<input id="newModelName" maxlength="80" class="ui-field"></label><label>项目名称<input id="name" required maxlength="100" placeholder="例如 打孔操作" class="ui-field"></label><div class="actions ui-dialog-actions"><button type="button" id="cancelCreate" class="ui-button">取消</button><button class="primary ui-button ui-button--primary">创建并打开</button></div></form></dialog>
+<dialog id="aiSettingsDialog" aria-labelledby="aiSettingsTitle" class="ui-dialog"><form id="aiKeyForm">
+  <h2 id="aiSettingsTitle" class="ui-dialog-title">DeepSeek 设置</h2>
+  <p id="aiKeyStatus" role="status"></p>
+  <label>API Key<input type="password" id="aiKey" class="ui-field" required maxlength="512" autocomplete="off" spellcheck="false" placeholder="粘贴你的 DeepSeek API Key"></label>
+  <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">去 DeepSeek 获取 API Key ↗</a>
+  <p id="aiKeyError" role="alert" hidden></p>
+  <div class="actions ui-dialog-actions"><button type="button" id="removeAiKey" class="ui-button" hidden>移除本机密钥</button><button type="button" id="cancelAiKey" class="ui-button">取消</button><button id="saveAiKey" class="primary ui-button ui-button--primary">保存密钥</button></div>
+</form></dialog>
+<section id="work" hidden>
+<div class="page-head"><div><p class="crumb"><a href="/">项目库</a> / 项目详情</p><h1 id="projectName" class="ui-title"></h1><p class="sub" id="projectMeta"></p></div><div class="actions"><a id="publishedLink" hidden>观看发布片 ↗</a><button id="deleteProject" class="danger ui-button" hidden>删除项目</button></div></div>
+<nav id="tabs" role="tablist" aria-label="项目工作区"><button role="tab" id="tab-source" aria-controls="source" data-pane="source" class="ui-nav-item">原片与批注</button><button role="tab" id="tab-dubbing" aria-controls="dubbing" data-pane="dubbing" class="ui-nav-item">配音</button><button role="tab" id="tab-review" aria-controls="review" data-pane="review" class="ui-nav-item">成片预览</button><button role="tab" id="tab-published" aria-controls="published" data-pane="published" class="ui-nav-item">发布放映</button></nav>
+<section role="tabpanel" aria-labelledby="tab-source" id="source" hidden>
+<div class="grid"><div>
+<section class="card ui-panel"><div class="card-head"><h2>原片播放器</h2><small id="sourceMeta"></small></div>
+<div id="stage"><span class="film-label" data-software hidden>软件演示</span><video aria-label="原片" id="sourceVideo" preload="auto" playsinline></video><div id="surface"><canvas id="effectCanvas" hidden></canvas><button type="button" id="roiHandle" aria-label="移动圆形选区，拖动右侧圆点调整大小" hidden><span data-roi-size title="拖动调整圆圈大小"></span></button>
+<button type="button" id="insetHandle" aria-label="移动放大窗，拖动四角调整大小" title="拖动中间移动，拖动四角调整大小" hidden>
+  <span data-corner="nw"></span><span data-corner="ne"></span><span data-corner="sw"></span><span data-corner="se"></span>
+</button><span id="box" hidden></span><img id="savedImage" alt="" hidden><button id="noteSticker" type="button" aria-label="拖动备注位置" hidden><img alt=""></button></div><p id="emptyVideo">上传原片后可播放并添加批注</p></div>
+<div id="transport"><div class="timing"><b>原片时间轴</b><output id="timecode">00:00.0</output></div><div id="track"><input id="scrub" type="range" min="0" value="0" step="0.1" aria-label="原片进度（秒）"><div id="pins"></div></div>
+<div class="actions"><button id="play" class="ui-button">播放</button><button id="prevFrame" title="上一帧" class="ui-button">上一帧</button><button id="nextFrame" title="下一帧" class="ui-button">下一帧</button><label class="inline">时间（秒）<input id="seekMs" type="number" min="0" step="0.1" value="0.0" class="ui-field"></label><button id="seek" class="ui-button">定位</button><button id="addNote" class="primary ui-button ui-button--primary">＋ 加批注</button><label class="check"><input id="muteVideoOriginal" type="checkbox">去掉整条视频原声</label></div></div></section>
+<details class="card" id="materials"><summary>项目素材 <small id="fileCount"></small></summary><div class="pad"><div id="assets"></div><form id="uploadForm"><label>素材类型<select id="assetKind" class="ui-field"><option value="video">实拍原片</option><option value="manual">参考手册／照片</option></select></label><div id="manualFields" hidden><label>手册版本<input id="manualLabel" placeholder="例如：现场手册 R1" class="ui-field"></label><label>页码<input id="manualPage" type="number" min="1" value="1" class="ui-field"></label></div><label>选择文件<input type="file" id="file" accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v" multiple></label><p id="videoFormatHint" class="hint"></p><div class="actions"><button id="upload" class="primary ui-button ui-button--primary">添加到素材</button><output id="uploadState"></output></div></form><div id="assembly"><h3>原片顺序</h3><div id="clipRows"></div><p id="mixedClipHint" class="hint" hidden>横竖屏混排会生成横屏成片，竖屏片段左右留边。</p><button id="assemble" class="primary">开始编辑原片</button><p id="assemblyStatus" role="status"></p></div></div></details>
+</div><div class="source-notes">
+<section class="card ui-panel" id="editorCard" hidden><div class="card-head"><h2 id="editorTitle">编辑批注</h2><small id="editRev"></small></div>
+<form id="noteForm" class="pad"><label>选择效果<select id="kind" required class="ui-field"><option value="" hidden selected>请选择效果</option><option value="slow">画面倍速调整</option><option value="zoomRange">片段放大</option><option value="pause">暂停解说</option></select></label>
+<div id="effectFields" hidden><label>批注位置（秒）<input id="anchor" type="number" min="0" step="0.1" required class="ui-field"></label>
+<div id="rangeFields" hidden><div class="range-handles"><label>片段起点<input type="range" id="rangeIn" min="0" step="0.1"></label><label>片段终点<input type="range" id="rangeOut" min="0.1" step="0.1"></label></div><div class="two"><label>开始时间（秒）<input type="number" id="startMs" min="0" step="0.1" class="ui-field"></label><label>结束时间（秒）<input type="number" id="endMs" min="0.1" step="0.1" class="ui-field"></label></div><div class="actions"><button id="markIn" type="button" class="ui-button">当前位置作起点</button><button id="markOut" type="button" class="ui-button">当前位置作终点</button><button id="previewRange" type="button" class="ui-button">试听区间</button></div><p class="hint" id="lastFrame"></p></div>
+<label id="speedField" hidden>播放速度<select id="speed" class="ui-field"><option value="1">1× 原速</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="0.75">0.75×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="custom">自定义</option></select></label>
+<div id="customSpeedFields" class="pair" hidden><label>播放方式<select id="speedDirection" class="ui-field"><option value="fast">加快</option><option value="slow">放慢</option></select></label><label>播放倍数（×）<input id="speedValue" type="number" step="0.01" class="ui-field" aria-describedby="speedHint"></label></div><small id="speedHint" hidden></small><label class="check" id="muteSegmentField" hidden><input type="checkbox" id="muteSegmentOriginal">去掉本段原声</label><label id="holdField"><span id="holdLabel">定格时长（秒）</span><input id="hold" type="number" step="0.04" min="0" max="15" value="2" required class="ui-field"></label>
+<label class="check" id="lockField"><input id="locked" type="checkbox" checked>锁定选定原帧</label>
+<div class="box-tools"><div class="actions" id="roiFields"><button type="button" id="draw" class="ui-button">框选</button><button id="clearBox" type="button" class="ui-button">清除选区</button><small id="boxState"></small></div>
+<label class="check" id="magnifyField"><input type="checkbox" id="magnify">缩放</label></div>
+<figure id="boxZoom" hidden><figcaption>原片选区放大 · 生成草稿时自动本地超分</figcaption><canvas id="zoomCanvas" width="560" height="300"></canvas></figure>
+<label><span id="captionLabel">画面备注（可选）</span><textarea id="caption" rows="2" maxlength="140" placeholder="写好后，可以把文字拖到画面上合适的位置" class="ui-field"></textarea></label>
+<div class="actions"><button type="button" id="polish">AI 优化讲解词</button><button type="button" id="noteAiSettings" aria-haspopup="dialog">DeepSeek 设置</button><button type="button" id="undoPolish" hidden>撤销改写</button></div><label id="directionField" hidden>你想怎么改？<input id="direction" maxlength="200" placeholder="例如：短一点，重点说孔位"></label><div id="textStyleFields" hidden><div><label for="fontSize">字号 <output id="fontSizeValue" for="fontSize">100%</output></label><input id="fontSize" type="range" min="50" max="200" step="5" value="100"></div><label>文字颜色<input id="fontColor" type="color" value="#ffffff"></label></div>
+<button id="effectPreview" type="button" class="ui-button">预览效果</button>
+<div class="actions"><button type="button" id="record" class="ui-button">开始录音</button><button type="button" id="transcribe" hidden class="ui-button">重新转写</button></div><audio controls id="voice" hidden></audio><p id="voiceState" class="hint">可手工填词，或录音后核对转写。</p>
+<label class="check" id="voiceConfirmLabel" hidden><input id="voiceConfirm" type="checkbox">已核对录音和字幕</label>
+<details><summary>手册与备注</summary><label>参考手册<select id="manualId" class="ui-field"></select></label><label>待核实事项<input id="issue" placeholder="描述需要核对的内容" class="ui-field"></label><label class="check"><input id="critical" type="checkbox">涉及关键动作或质量判据</label></details>
+<div class="actions"><button class="primary ui-button ui-button--primary" id="saveNote">保存批注</button><button type="button" id="deleteNote" class="danger ui-button" hidden>删除这条批注</button></div></div><button type="button" id="discard" class="ui-button">收起</button></form></section>
+<section id="stepCards" class="card ui-panel" aria-labelledby="cardHeading" hidden>
+  <header class="card-head"><h2 id="cardHeading">材料和工具 <small>选填</small></h2><button id="newCardPage" type="button" class="ui-button">＋ 新增一页</button></header>
+  <div class="pad"><div id="cardPages"></div><p id="noCardPages" class="hint">还没有材料页</p>
+    <div class="actions" id="cardSaveBar"><button id="saveCard" type="button" class="primary ui-button ui-button--primary">保存清单</button><small id="cardStatus" role="status"></small></div>
+  </div>
+</section>
+<template id="cardPageTemplate">
+  <details class="material-page">
+    <summary><span class="page-summary"><span class="page-number"></span><strong class="page-title"></strong><span class="page-contents"></span></span></summary>
+    <div class="page-body">
+      <label>页名<input name="stepName" maxlength="50" placeholder="例如：打孔工具" class="ui-field"></label>
+      <div class="material-items"></div>
+      <div class="actions"><button type="button" data-action="material">＋ 材料</button><button type="button" data-action="tool">＋ 工具</button></div>
+      <div class="card-playback"><label class="check"><input name="enabled" type="checkbox">在视频里显示这一页</label>
+        <div class="page-times"><label>开始时间（秒）<input name="sourceTime" type="number" step="0.1" min="0" class="ui-field"></label>
+        <label>停留几秒<input name="duration" type="number" step="any" min="0.4" max="30" class="ui-field"></label></div>
+        <button type="button" data-action="time">用视频当前位置</button>
+      </div>
+      <div class="actions page-tools"><button type="button" data-action="preview">预览这一页</button><button type="button" data-action="up">上移</button><button type="button" data-action="down">下移</button><button type="button" data-action="remove-page">删除这页</button></div>
+      <img class="card-proof" alt="这一页在视频里的样子" hidden>
+    </div>
+  </details>
+</template>
+<template id="cardItemTemplate">
+  <fieldset class="material-item">
+    <div class="two"><label>类型<select name="category"><option value="material">材料</option><option value="tool">工具</option></select></label>
+    <label>名称<input name="itemName" maxlength="40"></label></div>
+    <label>型号或规格（选填）<input name="spec" maxlength="80"></label>
+    <div class="card-photo"><img class="card-thumb" alt="实物照片" hidden>
+      <label class="photo-picker"><span>添加照片</span><input type="file" name="photo" accept="image/jpeg,image/png"></label>
+      <button type="button" data-action="remove-item">移除</button>
+    </div>
+    <label class="move-item">移到其他页<select name="move"></select></label>
+  </fieldset>
+</template>
+</div></div><section class="card ui-panel"><div class="card-head"><h2>批注清单 <small id="noteCount"></small></h2></div><div id="notes"></div><div class="pad"><label class="check"><input type="checkbox" id="chapterToggle">成片底部显示片段进度</label><button id="generate" class="primary wide ui-button ui-button--primary">生成剪辑草稿</button></div></section></section>
+<section id="dubbing" role="tabpanel" aria-labelledby="tab-dubbing" hidden>
+<div class="dub-grid"><div class="card"><div class="card-head"><h2 id="dubTitle">剪辑草稿</h2><output id="dubTime">0.0 秒</output></div><div id="dubStage"><video id="dubVideo" controls playsinline preload="metadata"></video></div>
+<div class="pad dub-timeline"><div class="draft-transport"><label for="dubSeek">草稿时间轴</label><input id="dubSeek" type="range" min="0" value="0" step="0.1" disabled></div><div class="draft-lane"><span></span><div id="dubTicks"></div><span></span></div>
+<div class="draft-lane"><b>批注</b><div class="draft-strip" id="dubNotes"></div><button id="dubNoteLock" class="track-lock" aria-pressed="true" type="button"></button></div>
+<div class="draft-lane"><b>配音</b><div class="draft-strip" id="dubTrack"></div><button id="dubVoiceLock" class="track-lock" aria-pressed="true" type="button"></button></div>
+<div id="dubPlacement" class="actions" hidden><span id="dubSelected"></span><label>开始时间（秒）<input id="dubAt" type="number" step="0.1" min="0"></label><button id="dubMove">移到这个位置</button><button id="dubRemove">移除这段配音</button></div></div></div>
+<div class="card"><div class="card-head"><h2>配音</h2></div><div class="pad"><fieldset class="dub-choices"><legend>配音时画面怎么播？</legend><label class="dub-mode"><input type="radio" name="dubMode" value="over" checked>边播边讲</label><label class="dub-mode"><input type="radio" name="dubMode" value="pause">暂停画面讲解</label><label id="dubHoldField" hidden>讲解位置<select class="ui-field" id="dubHold"></select></label></fieldset>
+<div id="dubOffline" hidden><p id="dubMicHint" class="hint"></p><a id="dubRecorderDownload" href="/local-recorder.html" download="工序教学视频制作工作台-本地录音.html">下载本地录音页</a><ol><li>在下载文件夹中用 Edge 或 Chrome 打开录音页，允许使用麦克风。也可以用电脑自带的录音机。</li><li>录完后保存音频，回到此处选择「导入录音」。</li><li>勾选录音，在草稿时间轴选好起点后插入。</li></ol></div>
+<div class="actions"><button id="dubRecord" class="primary">开始录音</button><label class="file-drop">导入录音<input type="file" id="dubFile" accept="audio/*,video/mp4,video/webm,.m4a,.webm,.wav,.ogg,.mp3"></label></div>
+<p id="dubStatus" role="status"></p>
+<fieldset class="dub-choices" id="dubPicker" hidden><legend>选一条录音插入</legend><div id="dubLibrary"></div></fieldset>
+<div id="dubAudition" hidden><label for="dubAudio" id="dubListenName"></label><audio id="dubAudio" controls hidden></audio></div>
+<label class="check" id="dubOriginField" hidden><input type="checkbox" id="dubOrigin" checked>插回这条录音的起点</label>
+<button id="dubInsert" class="primary wide" disabled>请先勾选一条录音</button></div></div></div>
+<div class="dub-finish"><button id="dubRetry" type="button" hidden>重试生成草稿</button><button id="dubPreview" type="button">播放草稿</button><button id="dubToReview" type="button" class="primary">进入成片预览</button></div></section>
+<section role="tabpanel" aria-labelledby="tab-review" id="review" data-slot="tabs" data-orientation="horizontal" hidden>
+<div class="version-bar"><div id="versions" role="tablist" aria-label="草稿版本" data-slot="tabs-list" data-variant="line"></div><button id="editNotes" class="ui-button">返回原片改批注</button></div>
+<div id="queryNotice" class="actions" hidden><p id="queryMessage" role="status"></p><button id="checkAgain" type="button" class="ui-button">重新查询</button></div>
+<div id="versionPanel" data-slot="tabs-content" role="tabpanel">
+<div class="review-workspace">
+<section class="card preview-card ui-panel"><div class="card-head"><h2>草稿放映</h2><small id="draftMetrics"></small></div>
+<div class="media-frame"><span class="film-label" data-software hidden>软件演示</span><video id="preview" aria-label="当前版本草稿" controls playsinline preload="metadata"></video></div>
+<div class="pad"><div id="jobState" role="status"></div><div class="actions"><button id="enhanceVersion" hidden class="ui-button">生成此版本的超分预览</button><button id="retryJob" hidden class="ui-button">重试渲染</button><a id="previewLink" target="_blank" rel="noopener" hidden>打开草稿 ↗</a></div></div></section>
+</div><div class="review-tools"><section class="card ui-panel"><div class="card-head"><h2>导出与发布</h2><small>1080p MP4</small></div><div class="pad"><label class="check" id="exportChaptersField" hidden><input id="exportChapters" type="checkbox">成片底部显示片段进度</label><div id="exportState"></div><div class="actions"><button id="export" class="ui-button">导出 MP4</button><button id="retryExport" hidden class="ui-button">重试导出</button><button id="publish" class="primary ui-button ui-button--primary" hidden>发布培训片</button><a id="exportLink" target="_blank" rel="noopener" hidden>预览成片 ↗</a></div><div id="downloadPanel" class="export-file" hidden><label>下载文件名<input id="exportName" maxlength="100" class="ui-field" autocomplete="off"></label><a id="downloadFilm" class="ui-button" download>下载 MP4</a></div></div></section></div></div></section>
+<section role="tabpanel" aria-labelledby="tab-published" id="published" class="card ui-panel" hidden><div class="card-head"><h2>已发布培训片</h2><small id="publicVersion"></small></div><div class="media-frame"><span class="film-label" data-software hidden>软件演示</span><video id="publicVideo" aria-label="当前正式培训片" controls playsinline preload="metadata" hidden></video></div><div class="pad" id="publicInfo"></div><div id="shareBox" class="pad" hidden></div></section>
+</section></main><script type="module" src="/app.js"></script></body></html>

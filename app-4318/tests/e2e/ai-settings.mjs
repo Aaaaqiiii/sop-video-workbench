@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+import {readFile} from 'node:fs/promises';
+import {withVideoProject} from './project.mjs';
+import {readKey} from '../../server/deepseek-key.mjs';
+
+process.env.NODE_OPTIONS='--import='+new URL('./fixtures/deepseek.mjs',import.meta.url).href;
+delete process.env.DEEPSEEK_API_KEY;
+await withVideoProject(async({browser,url,temp})=>{
+  const {click,fill,wait,js,goto,get}=browser;
+  const open='document.querySelector("#aiSettingsDialog").open';
+  const value=id=>js('document.getElementById('+JSON.stringify(id)+').value');
+  const save=async key=>{await fill('#aiKey',key);await click('#saveAiKey');await wait('!'+open);};
+  await goto(new URL('/',url).href);await click('#homeAiSettings');await wait(open);
+  assert.deepEqual(await get('/settings/deepseek'),{source:'none'});
+  await save('local-test-wrong-key');await goto(url);
+  await click('#addNote');await fill('#kind','pause');await fill('#caption','对孔，打孔');
+  await click('#polish');await wait(open);
+  assert.match(await js('document.querySelector("#aiKeyError").textContent'),/未接受/);
+  assert.equal(await value('caption'),'对孔，打孔');
+  assert.equal(await value('aiKey'),'');
+  await save('local-test-working-key');
+  assert.equal(await readKey(temp),'local-test-working-key');
+  if(process.platform==='win32')assert(!(await readFile(join(temp,'deepseek.key'))).includes('local-test-working-key'));
+  assert.deepEqual(await get('/settings/deepseek'),{source:'saved'});
+  await click('#polish');
+  await wait('document.querySelector("#caption").value==="先对准孔位，再开始打孔。"');
+  await click('#polish');await fill('#direction','短一点');await click('#polish');
+  await wait('document.querySelector("#caption").value==="注意孔位。"');
+  await click('#undoPolish');assert.equal(await value('caption'),'对孔，打孔');
+  await click('#noteAiSettings');await wait(open);
+  await click('#removeAiKey');await wait('!'+open);
+  assert.deepEqual(await get('/settings/deepseek'),{source:'none'});
+  await click('#polish');await wait(open);assert.match(await js('document.querySelector("#aiKeyError").textContent'),/先填入/);
+  await click('#cancelAiKey');assert.equal(await value('caption'),'对孔，打孔');
+  await js('import("/common.js").then(async m=>{const a={username:"test-viewer",displayName:"观看测试",role:"viewer",password:"test-view-password"};await m.api("/accounts","POST",a);await m.api("/session","POST",a);})');
+  for(const method of ['GET','PUT','DELETE'])
+    assert.equal(await js('fetch("/api/settings/deepseek",{method:'+JSON.stringify(method)+'}).then(r=>r.status)'),403);
+  assert.deepEqual(browser.errors,[]);
+  console.log('首页设置、密钥更换、加密保存与读取、改写与撤销、移除和观看权限通过。');
+});

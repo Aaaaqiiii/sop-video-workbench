@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; base-uri 'none'; form-action 'none'">
+  <title>本地录音 · 工序教学视频制作工作台</title>
+  <style>
+    :root{color-scheme:light dark;font-family:system-ui,"Microsoft YaHei",sans-serif}
+    *{box-sizing:border-box}body{margin:0;background:#f6f6f6;color:#272727}
+    main{max-width:32rem;margin:clamp(1rem,10vh,5rem) auto;padding:1.5rem;background:white;border:1px solid #ccc;border-radius:12px}
+    h1{margin:0;font-size:1.5rem}p{line-height:1.6}
+    .controls{display:flex;align-items:center;gap:1rem}output{font-variant-numeric:tabular-nums}
+    button,a{font:inherit;font-weight:600}button{padding:.65rem 1.25rem;border:0;border-radius:7px;background:#174e38;color:white;cursor:pointer}
+    button:disabled{opacity:.55;cursor:default}audio{display:block;width:100%;margin:1rem 0}a{color:#195940}
+    @media(prefers-color-scheme:dark){body{background:#191919;color:#eee}main{background:#242424;border-color:#555}button{background:#a2dfbb;color:#162b20}a{color:#a2dfbb}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>本地录音</h1>
+    <p>点击「开始录音」并允许使用麦克风。录好后可试听，再保存到电脑。</p>
+    <div class="controls"><button id="record" type="button">开始录音</button><output id="elapsed" aria-label="录音时长">00:00</output></div>
+    <p id="status" role="status"></p>
+    <div id="result" hidden>
+      <audio id="preview" aria-label="试听录音" controls></audio>
+      <a id="save">保存音频</a>
+      <p>回到工序教学视频制作工作台的「配音」页，点击「导入录音」选择保存的文件。</p>
+    </div>
+  </main>
+  <script>
+    const record=document.getElementById('record'),elapsed=document.getElementById('elapsed');
+    const statusLine=document.getElementById('status'),preview=document.getElementById('preview');
+    const result=document.getElementById('result'),save=document.getElementById('save');
+    const fallback='也可以用电脑自带的录音机录好，再回到工作台导入。';
+    let recorder=null,stream=null,timer,objectUrl,started,unsaved=false;
+    function updateTime(){
+      const seconds=Math.floor((performance.now()-started)/1000);
+      elapsed.value=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+    }
+    function releaseMicrophone(){
+      clearInterval(timer);
+      stream?.getTracks().forEach(track=>track.stop());
+      stream=null;recorder=null;record.disabled=false;record.textContent='开始录音';
+    }
+    function explain(error){
+      if(error.name==='NotAllowedError')return '麦克风权限未开启。请允许浏览器使用麦克风后重试。'+fallback;
+      if(error.name==='NotFoundError')return '未找到麦克风，请连接设备后重试。';
+      return '无法录音，请检查麦克风后重试。'+fallback;
+    }
+    record.onclick=async()=>{
+      record.disabled=true;
+      if(recorder?.state==='recording'){
+        recorder.stop();return;
+      }
+      preview.pause();
+      statusLine.textContent='正在请求麦克风…';
+      try{
+        stream=await navigator.mediaDevices.getUserMedia({audio:true});
+        const mime=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported(t));
+        recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});
+        const chunks=[];
+        recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+        recorder.onerror=e=>{statusLine.textContent=explain(e.error);};
+        recorder.onstop=()=>{
+          const type=recorder.mimeType || chunks[0]?.type;
+          updateTime();releaseMicrophone();
+          if(!chunks.length){statusLine.textContent='本次录音为空，请检查麦克风后重试。';return;}
+          if(objectUrl)URL.revokeObjectURL(objectUrl);
+          objectUrl=URL.createObjectURL(new Blob(chunks,{type}));
+          const extension=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+          save.download='配音-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+extension;
+          save.href=preview.src=objectUrl;result.hidden=false;unsaved=true;
+          statusLine.textContent='录音完成，可以试听并保存。';
+        };
+        recorder.start();started=performance.now();updateTime();timer=setInterval(updateTime,250);
+        record.textContent='结束录音';record.disabled=false;statusLine.textContent='正在录音…';
+      }catch(error){
+        releaseMicrophone();statusLine.textContent=explain(error);
+      }
+    };
+    save.onclick=()=>{unsaved=false;};
+    window.addEventListener('beforeunload',e=>{
+      if(recorder || unsaved){e.preventDefault();e.returnValue='';}
+    });
+    if(!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder){
+      record.disabled=true;
+      statusLine.textContent=location.protocol==='file:'?'此浏览器无法使用麦克风，请用 Edge 或 Chrome 打开文件。'+fallback:'请从工作台下载本页，在下载文件夹中用 Edge 或 Chrome 打开。'+fallback;
+    }
+  </script>
+</body>
+</html>

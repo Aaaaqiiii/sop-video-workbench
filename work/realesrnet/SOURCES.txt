@@ -1,0 +1,12 @@
+RealESRNet x4plus (CPU), local Windows x64 runtime
+
+Model and parameters: xinntao/Real-ESRGAN, v0.2.3.0 Windows bundle
+https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.3.0
+realesrnet-x4plus.bin    SHA-256 26bccfcc82d9e8260c0c6b0dffb34ab297982740882d1f33c6d423f70b562c40
+realesrnet-x4plus.param  SHA-256 35330ececcea33b6c397a72548e788d5d53becee4734c50b7fada36e89f10a86
+License: Real-ESRGAN-LICENSE.txt
+
+Python 3.12.10 Windows embeddable distribution
+https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip
+Local binary wheels from PyPI: ncnn 1.0.20261020, numpy 2.3.5, Pillow 12.2.0.
+Python and package licenses are included in the python directory.

@@ -1,0 +1,56 @@
+main.account-page { max-width: 1200px; }
+.account-page .sub, #editLogin { overflow-wrap: anywhere; }
+#editLogin { margin: -10px 0 18px; }
+.account-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+#directory .card-head { flex-wrap: wrap; }
+#directory #search { width: min(100%, 260px); margin: 0; }
+.account-list { margin: 0; padding: 0; list-style: none; max-height: 22rem; overflow-y: auto; }
+.person {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 30%) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 18px;
+}
+.person + .person { border-top: 1px solid var(--mayi-line); }
+.person strong, .person small { display: block; overflow-wrap: anywhere; }
+.person strong { font-weight: 600; }
+.person small, .person-role { color: var(--mayi-secondary); }
+.person-role { font-size: 13px; }
+.account-feedback { overflow-wrap: anywhere; margin: 0 0 12px; color: var(--mayi-secondary); }
+.account-feedback[role="alert"] { color: var(--mayi-error); }
+.account-feedback:empty { margin: 0; }
+
+body.login {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 16px;
+  background: var(--mayi-bg);
+  line-height: 1.5;
+}
+.login [hidden] { display: none !important; }
+.login .login-panel { width: min(420px, 100%); padding: 24px; }
+.login .ui-title { font-size: 26px; }
+.login .brand-name { margin: 0 0 16px; }
+.login #hint { margin: 8px 0 0; color: var(--mayi-secondary); font-size: 14px; }
+.login form { margin-top: 20px; }
+.login label { display: block; margin-bottom: 14px; color: var(--mayi-secondary); font-size: 13px; }
+.login .ui-field { margin-top: 8px; }
+.login .ui-button { width: 100%; }
+
+@media (max-width: 700px) {
+  .account-forms { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .person { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+}
+@media (max-width: 480px) {
+  #directory #search { flex-basis: 100%; max-width: none; }
+}

@@ -1,0 +1,8 @@
+本工作台调用随附的独立视频处理工具和本地解释器。
+Node.js v26.14.0 (Windows x64) | https://github.com/nodejs/node/tree/v26.14.0 | Node-LICENSE.txt
+FFmpeg 9.0.2 Essentials (gyan.dev), GPLv3，使用情况可通过 ffmpeg -version 查看。二进制来自 imageio-ffmpeg Windows wheel，未经修改。许可证 FFmpeg-GPLv3.txt。
+https://ffmpeg.org/releases/  | https://www.gyan.dev/ffmpeg/builds/ | https://github.com/GyanD/codexffmpeg/releases | https://github.com/FFmpeg/FFmpeg/tree/n9.0.2
+Python embeddable, NumPy, Pillow, NCNN 与 RealESRNet 模型的版本、许可证、来源随 work/realesrnet/ 目录提供。
+思源系列 Noto Sans SC，OFL 1.1，https://github.com/google/fonts/tree/main/ofl/notosanssc ，见 NotoSansSC-OFL.txt。
+浏览器界面及 qrcode 等 Node 依赖的版权信息见 app-4318/web/third-party-notices.txt 及各 node_modules 软件包自带的许可证。
+

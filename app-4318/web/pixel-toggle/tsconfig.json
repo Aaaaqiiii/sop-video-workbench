@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "lib": [
+      "ES2022",
+      "DOM"
+    ]
+  },
+  "include": [
+    "App.tsx",
+    "main.tsx",
+    "PixelToggle.tsx",
+    "motion-runtime.ts",
+    "PixelToggleEngine.d.ts"
+  ]
+}

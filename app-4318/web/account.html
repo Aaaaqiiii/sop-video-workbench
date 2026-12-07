@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN" class="mayi-ui" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#191919">
+  <title>账号管理 · 工序教学视频制作工作台</title>
+  <script type="module" src="/appearance.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/mayi-ui.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/account.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <header class="top ui-shell">
+    <div class="top-inner">
+      <a class="brand" href="/" aria-label="工序教学视频制作工作台，项目首页"><span class="mark" aria-hidden="true"></span>工序教学视频制作工作台</a>
+      <div class="role"><button id="logout" type="button" class="ui-button" hidden>退出登录</button></div>
+      <div id="appearance"></div>
+    </div>
+  </header>
+  <main class="ui-content account-page">
+    <div class="page-head">
+      <div>
+        <p class="crumb"><a href="/">返回工作台</a></p>
+        <h1 id="title" class="ui-title">我的账号</h1>
+        <p id="identity" class="sub"></p>
+      </div>
+    </div>
+    <p id="status" role="status" class="account-feedback"></p>
+    <p id="error" role="alert" class="account-feedback"></p>
+
+    <section id="directory" class="card ui-panel" aria-labelledby="directoryTitle" hidden>
+      <div class="card-head">
+        <h2 id="directoryTitle">所有账号</h2>
+        <input id="search" class="ui-field" type="search" aria-label="查找账号" placeholder="搜索姓名或登录账号">
+      </div>
+      <ul id="rows" class="account-list" aria-label="账号列表"></ul>
+      <p id="noMatches" class="pad ui-meta" hidden>没有匹配的账号。</p>
+    </section>
+
+    <div class="account-forms">
+      <section id="creation" class="card ui-panel" aria-labelledby="createTitle" hidden>
+        <div class="card-head"><h2 id="createTitle">创建账号</h2></div>
+        <form id="create" class="pad">
+          <label>姓名<input class="ui-field" name="displayName" maxlength="60" required></label>
+          <label>登录账号<input class="ui-field" name="username" maxlength="64" autocomplete="off" required></label>
+          <label>角色<select class="ui-field" name="role"></select></label>
+          <label>初始密码<input class="ui-field" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="至少 8 个字符" required></label>
+          <p id="createError" class="account-feedback" role="alert"></p>
+          <button type="submit" class="ui-button ui-button--primary">创建账号</button>
+        </form>
+      </section>
+      <section id="mine" class="card ui-panel" aria-labelledby="changeTitle" hidden>
+        <div class="card-head"><h2 id="changeTitle">修改我的密码</h2></div>
+        <form id="change" class="pad">
+          <label>当前密码<input class="ui-field" name="currentPassword" type="password" autocomplete="current-password" required></label>
+          <label>新密码<input class="ui-field" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="至少 8 个字符" required></label>
+          <label>确认新密码<input class="ui-field" name="confirm" type="password" autocomplete="new-password" required></label>
+          <p id="changeError" class="account-feedback" role="alert"></p>
+          <button type="submit" class="ui-button ui-button--primary">保存新密码</button>
+        </form>
+      </section>
+    </div>
+
+    <dialog id="editDialog" class="ui-dialog" aria-labelledby="editTitle">
+      <h2 id="editTitle" class="ui-dialog-title">编辑账号</h2>
+      <form id="edit">
+        <p id="editLogin" class="ui-meta"></p>
+        <label>姓名<input class="ui-field" name="displayName" maxlength="60" required></label>
+        <label>角色<select class="ui-field" name="role"></select></label>
+        <label id="resetField">重置密码<input class="ui-field" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="保留当前密码可留空"></label>
+        <label class="check"><input name="enabled" type="checkbox">启用账号</label>
+        <p id="editError" class="account-feedback" role="alert"></p>
+        <div class="ui-dialog-actions">
+          <button id="cancel" type="button" class="ui-button">取消</button>
+          <button class="primary ui-button ui-button--primary" type="submit">保存</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="/account.js"></script>
+</body>
+</html>

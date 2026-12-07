@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN" class="mayi-ui" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>登录 · 工序教学视频制作工作台</title>
+  <link rel="stylesheet" href="/mayi-ui.css">
+  <link rel="stylesheet" href="/account.css">
+  <link rel="icon" href="data:,">
+</head>
+<body class="login">
+  <main class="login-panel ui-panel">
+    <p class="brand-name ui-meta">工序教学视频制作工作台</p>
+    <h1 id="title" class="ui-title">登录工作台</h1>
+    <p id="hint"></p>
+    <form id="loginForm" hidden>
+      <label>登录账号<input id="username" class="ui-field" autocomplete="username" maxlength="64" required></label>
+      <label id="nameField" hidden>姓名<input id="displayName" class="ui-field" autocomplete="name" maxlength="60"></label>
+      <label>密码<input id="password" class="ui-field" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <label id="repeatField" hidden>确认密码<input id="repeat" class="ui-field" type="password" autocomplete="new-password"></label>
+      <p id="error" class="account-feedback" role="alert"></p>
+      <button id="submit" type="submit" class="ui-button ui-button--primary">登录</button>
+    </form>
+  </main>
+  <script type="module" src="/login.js"></script>
+</body>
+</html>
