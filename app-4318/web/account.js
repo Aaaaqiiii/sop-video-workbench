@@ -1,4 +1,5 @@
 import {$,api} from './common.js';
+import {personalHistory} from './interaction.js';
 const names={admin:'超级管理员',teacher:'教学者',viewer:'观看者'};
 let me,list=[],selected;
 const formData=form=>Object.fromEntries(new FormData(form));
@@ -45,6 +46,11 @@ function submit(id,action){
 async function start(){
   try{me=await api('/session');}catch(e){if(e.status===401){location.replace('/login?next=/account');return;}throw e;}
   $('identity').textContent=me.displayName+'（'+me.username+'）　'+names[me.role];$('mine').hidden=$('logout').hidden=false;
+  if($('history').hidden){
+    $('history').hidden=false;
+    $('history').open=location.hash==='#history';
+    personalHistory($('history'));
+  }
   if(me.role!=='viewer'){$('title').textContent='账号管理';$('creation').hidden=false;roles($('create').elements.role,me.role==='admin'?['viewer','teacher','admin']:['viewer','teacher']);}
   if(me.role==='admin'){$('directory').hidden=false;roles($('edit').elements.role,Object.keys(names));await refresh();}
 }

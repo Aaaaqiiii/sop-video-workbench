@@ -20,7 +20,7 @@ using Microsoft.Win32.SafeHandles;
 
 [assembly: System.Reflection.AssemblyTitle("工序教学视频制作工作台 · 部署中心")]
 [assembly: System.Reflection.AssemblyProduct("工序教学视频制作工作台")]
-[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
 
 // Keep each directory at its verified path while performing privileged filesystem operations.
 internal sealed class DirectoryPins : IDisposable
@@ -110,7 +110,12 @@ internal static class Deployment
                 (r.FileSystemRights & FileSystemRights.Modify) == FileSystemRights.Modify);
         if (!writable) throw new InvalidOperationException("该目录还没有专用工作台写入权限。");
     }
-    private static string DataFolder(string path)
+    private static bool ServiceData(string path)
+    {
+        try { CheckDataAccess(path); return true; }
+        catch (InvalidOperationException) { return false; }
+    }
+    internal static string DataFolder(string path,string previousDataDir)
     {
         string volume = Path.GetPathRoot(path);
         if (String.IsNullOrEmpty(volume) || path.Length <= volume.Length || new DriveInfo(volume).DriveType != DriveType.Fixed ||
@@ -119,17 +124,47 @@ internal static class Deployment
             (Inside(path, HostConfig.SettingsRoot) && !Inside(path, Path.Combine(HostConfig.SettingsRoot, "data"))) ||
             Inside(HostConfig.SettingsRoot, path))
             throw new InvalidOperationException("请使用本机固定磁盘上的专用数据目录，例如 D:\\PumpSopData。");
+        for (var dir = new DirectoryInfo(path); dir != null; dir=dir.Parent)
+            if (dir.Name.StartsWith(".import-",StringComparison.OrdinalIgnoreCase) && dir.Parent!=null &&
+                String.Equals(dir.Parent.Name,DataMigration.ContainerName,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("所选位置是未完成的迁移副本，请重新选择完整的源数据目录。");
         using (var pins = new DirectoryPins()) {
             pins.Hold(path);
+            if (!Directory.Exists(path) && String.Equals(previousDataDir,path,StringComparison.OrdinalIgnoreCase))
+                throw new DirectoryNotFoundException("原数据目录不可用，请检查磁盘，或选择完整的工作台副本：" + path);
             if (Directory.Exists(path)) {
-                try { CheckDataAccess(path); return path; }
-                catch (InvalidOperationException) {
-                    // A user-selected existing folder keeps its original ACL and contents.
-                    path = Path.Combine(path,"PumpSopData"); pins.Hold(path);
+                bool ready=ServiceData(path), restore=DataMigration.HasDatabase(path,ready);
+                if (!restore) {
+                    if (String.Equals(path,previousDataDir,StringComparison.OrdinalIgnoreCase)) DataMigration.RequirePendingStart(path);
+                    bool container=String.Equals(Path.GetFileName(path),DataMigration.ContainerName,StringComparison.OrdinalIgnoreCase);
+                    string child=Path.Combine(path,container ? "data" : "PumpSopData");
+                    if (Directory.Exists(child)) {
+                        pins.Hold(child);
+                        bool childReady=ServiceData(child);
+                        if (DataMigration.HasDatabase(child,childReady)) { path=child; ready=childReady; restore=true; }
+                    }
+                    if (!restore && container && Directory.EnumerateFileSystemEntries(path).Any())
+                        throw new InvalidOperationException("此处还没有完成迁移的数据库，请选择完整的源数据目录。");
+                }
+                if (restore) {
+                    if (ready && (String.Equals(path,previousDataDir,StringComparison.OrdinalIgnoreCase) || DataMigration.ImportedHere(path)))
+                        return path;
+                    string container=Path.Combine(path,DataMigration.ContainerName); pins.Hold(container);
+                    SecureFolder(container,FileSystemRights.ReadAndExecute,false); pins.Hold(container);
+                    CheckOwned(container,false);
+                    string root=Path.GetDirectoryName(typeof(Deployment).Assembly.Location);
+                    return DataMigration.CopyToNewData(path,container,NodeHost.NodePath(root),
+                        Path.Combine(root,"verify-data.mjs"),Permissions(FileSystemRights.Modify,false));
+                }
+                if (!ready) {
+                    path=Path.Combine(path,"PumpSopData"); pins.Hold(path);
+                    if (Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any())
+                        throw new InvalidOperationException("已有目录包含其他文件：" + path + "。请选择新的专用目录。");
                 }
             }
             SecureFolder(path,FileSystemRights.Modify,false);
             CheckDataAccess(path);
+            DataMigration.MarkNew(path);
             return path;
         }
     }
@@ -231,8 +266,7 @@ internal static class Deployment
         var cfg = HostConfig.FromXml(input);
         cfg.Validate(false);
         var old = File.Exists(HostConfig.SettingsPath) ? HostConfig.Read(HostConfig.SettingsPath) : null;
-        if (old != null && String.Equals(old.DataDir,cfg.DataDir,StringComparison.OrdinalIgnoreCase)) CheckDataAccess(cfg.DataDir);
-        cfg.DataDir = DataFolder(cfg.DataDir);
+        cfg.DataDir = DataFolder(cfg.DataDir,old==null ? null : old.DataDir);
         if (!String.IsNullOrEmpty(cfg.TlsId) && (old == null || cfg.TlsId != old.TlsId)) throw new InvalidOperationException("证书配置已变更，请刷新后重试。");
         string secret = (string)input.Element("Secret");
         bool wasOnline = old != null && Status() == "已上线";

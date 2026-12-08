@@ -9,7 +9,7 @@ async function start(){
   const status=await fetch('/api/auth/status',{cache:'no-store'});
   if(!status.ok)throw Error('登录服务暂时不可用，请稍后刷新。');
   const data=await status.json();setup=data.setupRequired;
-  if(!setup && q.get('from')==='4318'){
+  if(!setup && (q.get('from')==='4318' || next.startsWith('/watch/'))){
     const session=await fetch('/api/session',{cache:'no-store'});
     if(session.ok){location.replace(next);return;}
   }
@@ -19,6 +19,11 @@ async function start(){
     $('nameField').hidden=$('repeatField').hidden=false;$('displayName').required=$('repeat').required=true;
     $('password').autocomplete='new-password';$('password').minLength=8;$('password').placeholder='至少 8 个字符';$('submit').textContent='创建并进入工作台';
   }else if(next.startsWith('/watch/')){$('title').textContent='登录后观看';$('hint').textContent='登录后会自动打开刚才扫码的视频。';}
+  if(!setup){
+    $('rememberField').hidden=!data.rememberDeviceAvailable;
+    $('sessionHint').hidden=false;
+    $('sessionHint').textContent=data.rememberDeviceAvailable?'共用设备请保留默认的 12 小时登录。':'当前地址登录有效期为 12 小时。用受信任的 HTTPS 地址可选择保持登录 30 天。';
+  }
   $('loginForm').hidden=false;$('username').focus();
 }
 $('loginForm').onsubmit=async e=>{
@@ -26,7 +31,7 @@ $('loginForm').onsubmit=async e=>{
   if(setup && $('password').value!==$('repeat').value){$('error').textContent='两次输入的密码不一致。';return;}
   $('submit').disabled=true;
   try{
-    const res=await fetch(setup?'/api/accounts/bootstrap':'/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('username').value.trim(),displayName:$('displayName').value.trim(),password:$('password').value})});
+    const res=await fetch(setup?'/api/accounts/bootstrap':'/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('username').value.trim(),displayName:$('displayName').value.trim(),password:$('password').value,rememberDevice:!$('rememberField').hidden && $('rememberDevice').checked})});
     if(!res.ok)throw Error((await res.json()).error?.message||'登录失败。');
     location.replace(next);
   }catch(err){$('error').textContent=err.message;}

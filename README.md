@@ -2,7 +2,7 @@
 
 我做这个工作台，是想让熟悉工序的人自己做教学视频。比如教人打孔，钻头刚碰到工件的那几秒，可以放慢、框出落点，再配一句讲解。同事打开浏览器，就能看到该看哪里、该怎么做。
 
-**[下载 Windows x64 主机安装包](https://github.com/Aaaaqiiii/sop-video-workbench/releases/download/v1.0.2/SOP-Video-Workbench-1.0.2-win-x64.exe)** · [查看版本和校验值](https://github.com/Aaaaqiiii/sop-video-workbench/releases/tag/v1.0.2)
+**[下载 Windows x64 主机安装包](https://github.com/Aaaaqiiii/sop-video-workbench/releases/download/v1.1.1/SOP-Video-Workbench-1.1.1-win-x64.exe)** · [下载图解使用手册（HTML）](https://github.com/Aaaaqiiii/sop-video-workbench/releases/download/v1.1.1/SOP-Video-Workbench-1.1.1-Guide-zh-CN.html) · [查看版本和校验值](https://github.com/Aaaaqiiii/sop-video-workbench/releases/tag/v1.1.1)
 
 ## 怎么上线
 
@@ -13,8 +13,8 @@
 
 ## 谁能做什么
 
-- **教学者**可以上传原片、排列片段、调倍速、去原声、拖动放大框和加批注。配好音后可以导出 1080p MP4，也可以发布给同事扫码观看。
-- **观看者**登录后只能看已发布的培训片。
+- **教学者**可以上传原片、排列片段、调倍速、去原声、拖动放大框和加批注。配好音后可以导出 1080p MP4，也可以导出步骤图文 PDF，或发布给同事扫码观看。
+- **观看者**登录后可以观看已发布的培训片、查看步骤图文和发表评论。
 - **管理员**负责分配账号和角色。原片、配音、成片和账号数据都保存在主机选定的目录。第一次安装是空工作台。
 
 要直接在同事的浏览器里录音，用该电脑已信任的 HTTPS 证书访问。用内网 HTTP 时，可以在配音台下载本地录音页，录好后再导入。证书、备份和迁移的步骤见[主机使用说明](deployment/主机使用说明.txt)。

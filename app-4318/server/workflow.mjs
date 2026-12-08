@@ -44,7 +44,7 @@ export function jobView(job) {
 
 export function exportView(state, exp) {
   const job = get(state.jobs, exp.jobId);
-  return { ...exp, status: job.status, url: jobView(job).mediaUrl };
+  return { ...exp, status: job.status, url: job.status==='succeeded'?'/api/media/exports/'+exp.id:null };
 }
 
 export function draftView(state, draft, viewer = false) {
@@ -137,7 +137,7 @@ export function queueExport(state, draft, profile,showChapters=!!draft.chapters?
     showChapters,approvalId, previewJobId: preview.id, createdAt: now(),
   };
   const plan = effectivePlan(state, draft,showChapters);
-  const { job } = queue(state, draft, 'export', profile, plan, digest([preview.id, approvalId, profile, plan]), exp.id);
+  const { job } = queue(state, draft, 'export', profile, plan, digest([preview.id, approvalId, profile, showChapters, plan]), exp.id);
   exp.jobId = job.id;
   state.exports[exp.id] = exp;
   draft.latestExportId = exp.id;
@@ -192,7 +192,7 @@ export function approvalBlockers(draft) {
   });
 }
 
-export function jobRunner(store, dir, binary, injectOnce) {
+export function jobRunner(store, dir, binary, injectOnce, onSettled) {
   let scheduled = false;
   let running = false;
   let failNextExport = injectOnce;
@@ -244,6 +244,7 @@ export function jobRunner(store, dir, binary, injectOnce) {
       });
     } finally {
       running = false;
+      onSettled?.();
       kick();
     }
   }

@@ -11,7 +11,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("工序教学视频制作工作台 · 安装程序")]
 [assembly: AssemblyProduct("工序教学视频制作工作台")]
-[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
 
 internal static class Setup
 {

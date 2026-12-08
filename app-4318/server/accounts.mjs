@@ -6,7 +6,8 @@ const derive=promisify(scrypt);
 export const lanDeployment = process.env.SOP_LAN_DEPLOYMENT === '1';
 export const canTeach=user=>user?.role==='teacher' || user?.role==='admin';
 const roles=['admin','teacher','viewer'];
-const duration=12*60*60*1000;
+const shortSessionSeconds=12*60*60;
+const personalSessionSeconds=30*24*60*60;
 const cookieName=lanDeployment ? 'sop_lan_' + Number(process.env.SOP_PORT || 4320) + '_account' : 'sop_4318_account';
 const hashToken=raw=>createHash('sha256').update(raw).digest('hex');
 const accounts=s=>Object.values(s.accounts??{});
@@ -44,12 +45,13 @@ export function trustedHttps(req){
     (req.socket.encrypted || (['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && req.headers['x-forwarded-proto']==='https'));
 }
 function cookie(req,res,raw,age){res.setHeader('Set-Cookie',cookieName+'='+raw+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(trustedHttps(req)?'; Secure':''));}
-function grant(state,req,res,a){
+function grant(state,req,res,a,rememberDevice=false){
   const raw=randomBytes(32).toString('hex');
+  const seconds=rememberDevice && trustedHttps(req) ? personalSessionSeconds : shortSessionSeconds;
   for(const [k,s] of Object.entries(state.sessions))if(s.expires<=Date.now() || !state.accounts?.[s.userId])delete state.sessions[k];
   delete state.sessions[sessionKey(req)];
-  state.sessions[hashToken(raw)]={userId:a.id,expires:Date.now()+duration};
-  cookie(req,res,raw,duration/1000);
+  state.sessions[hashToken(raw)]={userId:a.id,expires:Date.now()+seconds*1000};
+  cookie(req,res,raw,seconds);
   return publicUser(a);
 }
 function revoke(s,userId,keep){for(const [key,session] of Object.entries(s.sessions))if(session.userId===userId && key!==keep)delete s.sessions[key];}
@@ -72,7 +74,7 @@ function checkRate(req,name){
 export async function accountApi(req,res,path,store,readJson,json){
   const method=req.method,state=store.read();
   if(path==='auth/status' && method==='GET')return json(res,{setupRequired:!accounts(state).length,local:localAccountHost(req),
-    ...(lanDeployment ? {lanDeployment:true} : {})});
+    ...(lanDeployment ? {lanDeployment:true} : {}),...(trustedHttps(req) ? {rememberDeviceAvailable:true} : {})});
   if(path==='session' && method==='POST'){
     const data=await readJson(req),name=username(data.username);
     need(typeof data.password==='string' && data.password.length<=128,422,'credentials','请输入账号和密码。');
@@ -80,7 +82,7 @@ export async function accountApi(req,res,path,store,readJson,json){
     const view=store.change(s=>{
       const fresh=s.accounts?.[a?.id];
       need(ok && fresh?.enabled && fresh.hash===a.hash,401,'credentials','账号或密码不正确，或账号已停用。');
-      return grant(s,req,res,fresh);
+      return grant(s,req,res,fresh,data.rememberDevice===true);
     });
     success();return json(res,view);
   }

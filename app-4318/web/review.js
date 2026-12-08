@@ -1,6 +1,8 @@
 import {$,app,api,bind,esc,time,notify,pp,projectUrl,media,link,mayLeave,bindTabKeys} from './common.js';
 import {mp4Filename} from './video-files.mjs';
-let pendingExport;
+import {initSteps} from './steps.js';
+let pendingExport,stepEditor,latestExport,latestExportJob,selectedExport;
+const chapterChoices=new Map();
 let refreshVersions,showPane,timer,epoch=0,readSerial=0,recheck,exportJob,draftJob;
 const current=token=>token===epoch && !$('review').hidden;
 const status={queued:'排队中',running:'处理中',succeeded:'成功',failed:'失败',review:'可预览',approved:'已批准',published:'已发布',working:'待修改',editing:'待修改',rendering:'渲染中',confirmed:'已确认',returned:'已退回',skipped:'已跳过'};
@@ -45,6 +47,24 @@ function versionList(selectedId){
   if(selectedId)$('versionPanel').setAttribute('aria-labelledby','vt-'+selectedId);
   else $('versionPanel').removeAttribute('aria-labelledby');
 }
+function showExport(){
+  const doc=stepEditor?.selectedDocument();
+  const teacher=app.role!=='viewer';
+  const selectedStyle=$('exportChapters').checked;
+  const fallback=app.draft?.exportVariants?.find(exp=>!!exp.showChapters===selectedStyle) ??
+    (latestExport && !!latestExport.showChapters===selectedStyle ? latestExport : null);
+  selectedExport=doc ? {id:doc.exportId,status:doc.videoStatus,url:doc.videoUrl} : fallback;
+  exportJob=doc ? {id:doc.videoJobId,status:doc.videoStatus} : fallback && {id:fallback.jobId,status:fallback.status,error:fallback.error??(fallback.id===latestExport?.id?latestExportJob?.error:null)};
+  const same=Boolean(selectedExport && app.project?.publication?.exportId===selectedExport.id);
+  const waiting=doc && ['queued','running'].includes(doc.status);
+  $('retryExport').hidden=exportJob?.status!=='failed' || !teacher;
+  $('publish').hidden=!teacher || selectedExport?.status!=='succeeded';
+  $('publish').disabled=!!waiting || stepEditor?.publicationPending() || (same && !stepEditor?.publicationNeedsUpdate(app.project.publication,selectedExport));
+  $('publish').textContent=waiting?'正在生成步骤 PDF…':same?($('publish').disabled?'当前已发布':'更新已发布的步骤 PDF'):doc?.status==='failed'?'仅发布视频':'发布培训片';
+  $('exportState').textContent=exportJob?.status==='succeeded'?'成片已就绪。':exportJob?.status==='failed'?'导出失败。'+message(exportJob.error):
+    exportJob?'正在生成 MP4…':app.draft?.previewUrl?'草稿已就绪，可以导出。':'草稿生成后可以导出。';
+  link($('exportLink'),selectedExport?.url);downloadLink();
+}
 async function render(id,token,serial){
   const d=id?await api('/drafts/'+encodeURIComponent(id)):null;
   if(!current(token) || serial!==readSerial)return false;
@@ -54,9 +74,13 @@ async function render(id,token,serial){
     if(ex?.jobId && current(token))ej=await api('/jobs/'+ex.jobId);
   }
   if(!current(token) || serial!==readSerial)return false;
-  app.draft=d;draftJob=dj;exportJob=ej;
+  app.draft=d;draftJob=dj;latestExport=ex;latestExportJob=ej;
   $('exportChaptersField').hidden=!(d?.clipList?.length>1);
-  if($('exportChapters').dataset.draft!==d?.id){$('exportChapters').dataset.draft=d?.id||'';$('exportChapters').checked=ex?.showChapters??!!d?.chapters?.length;}
+  if(d && $('exportChapters').dataset.draft!==d.id){
+    $('exportChapters').dataset.draft=d.id;
+    $('exportChapters').checked=chapterChoices.get(d.id)??ex?.showChapters??!!d.chapters?.length;
+    chapterChoices.set(d.id,$('exportChapters').checked);
+  }
   const teacher=app.role!=='viewer';
   $('draftMetrics').textContent=d?'V'+d.version+' · '+name(d.status)+' · '+(d.frames ?? '—')+' 帧 · '+time(d.durationMs):'';
   $('jobState').textContent=d?(d.mode==='manual'?'手工修改':'本地剪辑规则')+' · '+(dj?jobText(dj):name(d.status)):'请在原片批注清单中生成草稿。';
@@ -65,15 +89,10 @@ async function render(id,token,serial){
   if(boxed && d.superResolution && dj?.status==='succeeded')$('jobState').textContent+=' · 定格放大区已启用本地超分';
   if(boxed && !d.superResolution)$('jobState').textContent+=' · 历史版本未启用超分';
   media($('preview'),d?.previewUrl);link($('previewLink'),d?.previewUrl);
-  $('retryJob').hidden=dj?.status!=='failed';$('retryExport').hidden=ej?.status!=='failed' || !teacher;
+  stepEditor?.select(d);
+  $('retryJob').hidden=dj?.status!=='failed';
   $('export').disabled=!teacher || !d?.previewUrl;
-  $('publish').hidden=!teacher || ex?.status!=='succeeded';
-  $('publish').disabled=!!ex && app.project.publication?.exportId===ex.id;
-  $('publish').textContent=$('publish').disabled?'当前已发布':'发布培训片';
-  $('exportState').textContent=ej?.status==='succeeded'?'成片已就绪。':
-    ej?.status==='failed'?'导出失败。'+message(ej.error):
-    ej?'正在生成 MP4…':d?.previewUrl?'草稿已就绪，可以导出。':'草稿生成后可以导出。';
-  link($('exportLink'),ex?.url || d?.exportUrl);
+  showExport();
   if(d && $('exportName').dataset.draft!==d.id){
     $('exportName').dataset.draft=d.id;$('exportName').value=mp4Filename(app.project.name);
   }
@@ -85,13 +104,16 @@ async function render(id,token,serial){
   if(d)app.versions=app.versions.map(v=>v.id===d.id?d:v);
   versionList(id);
   // The job can finish between the draft and job GETs. Read its linked media on the next poll.
-  return [dj,ej].some(j=>j && ['queued','running'].includes(j.status))
+  return [dj,ej,...(d?.exportVariants??[])].some(j=>j && ['queued','running'].includes(j.status))
     || (dj?.status==='succeeded' && !d.previewUrl)
     || (ej?.status==='succeeded' && !ex.url);
 }
 export function leaveReview(){
+  if(stepEditor && !stepEditor.canLeave())return false;
+  latestExport=latestExportJob=selectedExport=null;stepEditor?.invalidate();
   ++epoch;clearTimeout(timer);recheck=null;pendingExport=null;
   $('queryNotice').hidden=true;$('queryMessage').textContent='';
+  return true;
 }
 function lockDraft(locked){
   for(const card of $('review').querySelectorAll('.card')) {
@@ -128,7 +150,7 @@ async function readDraft(id,token,reloadList){
   }
 }
 export function showDraft(id,reloadList=false){
-  leaveReview();
+  if(!leaveReview())return false;
   lockDraft(true);
   versionList(id);media($('preview'),null);link($('previewLink'),null);
   $('exportState').textContent='';
@@ -149,6 +171,8 @@ function bindAction(id,fn,event){
 }
 export function initReview(versions,pane){
   refreshVersions=versions;showPane=pane;
+  stepEditor=initSteps(()=>current(epoch) && app.draft ? readDraft(app.draft.id,epoch,false) : false,showExport);
+  $('exportChapters').addEventListener('change',()=>{if(app.draft)chapterChoices.set(app.draft.id,$('exportChapters').checked);});
   $('exportName').addEventListener('input',downloadLink);
   bind('editNotes',()=>showPane('source'));
   bindAction('enhanceVersion',async(e,token)=>{
@@ -166,6 +190,14 @@ export function initReview(versions,pane){
   });
   bindAction('retryJob',async(e,token)=>{await api('/jobs/'+draftJob.id+'/retry','POST',{});await refresh(token);});
   bindAction('retryExport',async(e,token)=>{await api('/jobs/'+exportJob.id+'/retry','POST',{});if(await refresh(token))notify('正在从当前版本重新导出');});
-  bindAction('publish',async(e,token)=>{app.project.publication=await api('/exports/'+app.draft.latestExportId+'/publish','POST',{});if(!current(token))return;await showPane('published');if(!$('published').hidden)notify('培训片已发布');});
+  bindAction('publish',async(e,token)=>{
+    if(!selectedExport)return;
+    const doc=stepEditor?.selectedDocument();
+    const expected=doc?.status==='succeeded'?doc.id:null;
+    app.project.publication=await api('/exports/'+selectedExport.id+'/publish','POST',{stepDocumentId:expected,...stepEditor.publicationRevision()});
+    if(!current(token))return;
+    await showPane('published');
+    if(!$('published').hidden)notify('培训片已发布');
+  });
 }
 

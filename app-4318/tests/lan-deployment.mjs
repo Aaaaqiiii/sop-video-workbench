@@ -12,7 +12,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {ffmpeg, ffmpegPath} from '../server/media.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = process.env.SOP_TEST_APP_ROOT || fileURLToPath(new URL('../', import.meta.url));
 const ip = Object.values(networkInterfaces()).flat().find(n => n.family === 'IPv4' && !n.internal)?.address;
 const credential = username => ({username, displayName: username, password: 'test-only-' + username});
 
@@ -125,7 +125,8 @@ test('真实局域网连接上的登录、制作、发布、只读观看与会�
     await admin('/api/accounts', 'POST', {...credential('teacher'), role:'teacher'}, 201);
     const reader = (await admin('/api/accounts', 'POST', {...credential('viewer'), role:'viewer'}, 201)).json;
     await teacher('/api/session', 'POST', credential('teacher'));
-    await viewer('/api/session', 'POST', credential('viewer'));
+    const shortLogin = await viewer('/api/session', 'POST', {...credential('viewer'), rememberDevice:true});
+    assert.match(shortLogin.headers['set-cookie'][0], /; Max-Age=43200(?:;|$)/);
     await teacher('/api/accounts', 'GET', undefined, 403);
     await teacher('/api/settings/deepseek', 'GET', undefined, 403);
     await teacher('/api/projects', 'POST', {name:'wrong origin'}, 403, {Origin:f.local});
@@ -200,9 +201,15 @@ test('PFX 为内网连接提供已校验证书的 HTTPS，首次管理仅用回�
     const login = await remote('/api/session', 'POST', credential('viewer'));
     assert.match(login.headers['set-cookie'][0], /; Secure(?:;|$)/);
     assert.match(login.headers['set-cookie'][0], /; HttpOnly(?:;|$)/);
+    assert.match(login.headers['set-cookie'][0], /; Max-Age=43200(?:;|$)/);
+    const personal = await remote('/api/session', 'POST', {...credential('viewer'), rememberDevice:true});
+    assert.match(personal.headers['set-cookie'][0], /; Max-Age=2592000(?:;|$)/);
+    assert.match(personal.headers['set-cookie'][0], /; Secure(?:;|$)/);
     assert.equal((await remote('/api/session')).json.username, 'viewer');
     await remote('/api/session', 'DELETE');
     await remote('/api/session', 'GET', undefined, 401);
+    const reused = client(f.base, f.ca);
+    await reused('/api/session','GET',undefined,401,{Cookie:personal.headers['set-cookie'][0].split(';')[0]});
   } finally { await f.stop(); }
 });
 

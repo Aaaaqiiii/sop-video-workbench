@@ -21,6 +21,15 @@ using Microsoft.Win32.SafeHandles;
 internal sealed class HostConfig
 {
     internal const string ServiceName = "PumpSopLanHost";
+    // HTTP(S) bad ports from https://fetch.spec.whatwg.org/#port-blocking (0 is outside our range).
+    private static readonly int[] BrowserBlockedPorts = {
+        1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79,
+        87, 95, 101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137,
+        139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532,
+        540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723,
+        2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669,
+        6679, 6697, 10080
+    };
     internal static readonly string SettingsRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PumpSopLan");
     internal static readonly string SettingsPath = Path.Combine(SettingsRoot, "host.xml");
     internal string Address, DataDir, TlsId, Pfx, AllowedPublicNetwork;
@@ -66,6 +75,8 @@ internal sealed class HostConfig
             !(foreground && Address == "127.0.0.1") && !Adapter.List().Any(n => n.Address == Address))
             throw new InvalidOperationException("所选 IPv4 地址当前不可用。请检查网线或 Wi-Fi，然后重新选择网卡。");
         if (Port < 1 || Port > 65535) throw new InvalidOperationException("端口应在 1 至 65535 之间。");
+        if (Array.IndexOf(BrowserBlockedPorts, Port) >= 0)
+            throw new InvalidOperationException("浏览器限制访问端口 " + Port + "。请改用空闲端口，例如 4320，然后重新上线。");
         if (String.IsNullOrWhiteSpace(DataDir) || !Regex.IsMatch(DataDir, @"^[A-Za-z]:[\\/]"))
             throw new InvalidOperationException("请选择本机磁盘上的绝对数据目录。");
         DataDir = Path.GetFullPath(DataDir).TrimEnd(Path.DirectorySeparatorChar);
@@ -202,6 +213,11 @@ internal sealed class NodeHost : IDisposable
             pins = new DirectoryPins(); pins.Hold(config.DataDir);
             Deployment.CheckDataAccess(config.DataDir);
         }
+        bool existing=DataMigration.HasDatabase(config.DataDir,true);
+        if (!existing) {
+            if (foreground) DataMigration.MarkNew(config.DataDir);
+            else DataMigration.RequirePendingStart(config.DataDir);
+        }
         try { dataLock = File.Open(Path.Combine(config.DataDir, "host.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
         catch (IOException ex) { throw new InvalidOperationException("该数据目录正在被另一工作台使用，请先下线原服务或另选目录。", ex); }
         string index = Required(Path.Combine(root, @"app-4318\server\index.mjs"));
@@ -231,13 +247,17 @@ internal sealed class NodeHost : IDisposable
             finally { socket.Stop(); }
         }
         try {
+            if (existing) DataMigration.Verify(NodePath(root),Required(Path.Combine(root,"verify-data.mjs")),config.DataDir,true);
             job = ProcessJob.Create(); Child = new Process { StartInfo = info };
             Child.OutputDataReceived += (s,e) => Log(e.Data); Child.ErrorDataReceived += (s,e) => Log(e.Data);
             Child.Start(); job.Attach(Child);
             Child.BeginOutputReadLine(); Child.BeginErrorReadLine();
             for (int i=0; i < 100; i++) {
                 if (Child.HasExited) throw new InvalidOperationException("服务器启动失败，请检查端口、HTTPS 证书与运行日志。");
-                if (config.Bootstrap().HasValue) { Log("服务上线 " + config.PublicUrl); return; }
+                if (config.Bootstrap().HasValue) {
+                    DataMigration.MarkInitialized(config.DataDir);
+                    Log("服务上线 " + config.PublicUrl); return;
+                }
                 Thread.Sleep(110);
             }
             throw new System.TimeoutException("等待服务启动超时，请查看数据目录内的 host.log。");

@@ -4,7 +4,9 @@ import {maxVideoBytes,mp4Filename} from '../web/video-files.mjs';
 import {accountApi,readSession,canTeach,lanDeployment,localAccountHost,trustedHttps} from './accounts.mjs';
 import {keyStatus,readKey,removeKey,saveKey} from './deepseek-key.mjs';
 import {expired,expiresAt,sweepTrash} from './trash.mjs';
+import {attachStepDocument,draftStepsView,handleStepDocuments,stepDocumentRunner} from './step-documents.mjs';
 import {shareInfo,serveWatch} from './watch.mjs';
+import {interactionApi,remoteInteractionPath} from './interactions.mjs';
 import {dubbingView, editDubbing, takeOrigin} from './dubbing.mjs';
 import {voicePlacements} from './narration.mjs';
 import { createHash } from 'node:crypto';
@@ -39,7 +41,8 @@ if (lanDeployment && publicBase && publicBase.protocol !== (tlsOptions ? 'https:
 const binary = ffmpegPath(app);
 for (const name of ['uploads', 'media', 'temp']) mkdirSync(join(dir, name), { recursive: true });
 const store = stateStore(join(dir, 'sop.sqlite'));
-const runner = jobRunner(store, dir, binary, process.env.SOP_FAIL_EXPORT_ONCE === '1');
+const documents = stepDocumentRunner(store,dir,binary);
+const runner = jobRunner(store, dir, binary, process.env.SOP_FAIL_EXPORT_ONCE === '1', documents.kick);
 sweepTrash(store,dir);
 setInterval(()=>{
   try{sweepTrash(store,dir);}catch(error){console.error('回收站清理失败',error.message);}
@@ -76,12 +79,12 @@ function json(res, payload, status = 200) {
   res.end(JSON.stringify(payload));
 }
 
-async function readJson(req) {
+async function readJson(req,limit=65536) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    need(size <= 65536, 413, 'body_too_large', 'JSON 请求体超限');
+    need(size <= limit, 413, 'body_too_large', 'JSON 请求体超限');
     chunks.push(chunk);
   }
   if (!size) return {};
@@ -110,7 +113,8 @@ function streamFile(req, res, file, type, {name, download=false} = {}) {
   };
   if (name) {
     const encoded = encodeURIComponent(name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-    headers['Content-Disposition'] = (download?'attachment':'inline') + '; filename="video.mp4"; filename*=UTF-8\'\'' + encoded;
+    const fallback = type==='application/pdf' ? 'steps.pdf' : 'video.mp4';
+    headers['Content-Disposition'] = (download?'attachment':'inline') + '; filename="'+fallback+'"; filename*=UTF-8\'\'' + encoded;
   }
   let start = 0;
   let end = size - 1;
@@ -291,9 +295,11 @@ function dated(media) {
 async function api(req, res, url, parts) {
   const method = req.method;
   const is = (...pattern) => matches(parts, pattern);
+  if(parts[0]==='interactions')return interactionApi(req,res,url,parts,store,readJson,json);
   if(['session','accounts','auth','me'].includes(parts[0]))return accountApi(req,res,parts.join('/'),store,readJson,json);
   const state=store.read(),user=readSession(req,state);
   need(user,401,'unauthorized','请先登录。');
+  if(await handleStepDocuments({req,res,url,parts,store,user,dir,binary,runner,documents,readJson,json,streamFile}))return;
   if (lanDeployment && user.role === 'viewer') {
     const projectRead = method === 'GET' && (is('projects') || is('projects', ':') || is('projects', ':', 'versions'));
     const publishedMedia = ['GET','HEAD'].includes(method) && (is('projects', ':', 'cover') || is('media', 'exports', ':'));
@@ -691,7 +697,13 @@ async function api(req, res, url, parts) {
       const result=store.change(fresh=>editDubbing(fresh,key,command,user.userId));
       runner.kick();return json(res,result);
     }
-    if (is('drafts', ':') && method === 'GET') return json(res, draftView(state, original));
+    if (is('drafts', ':') && method === 'GET') {
+      const view=draftView(state,original);
+      view.exportVariants=Object.values(state.exports).filter(exp=>exp.draftId===original.id &&
+        exp.previewJobId===original.jobId && (exp.approvalId??null)===(original.approval?.id??null) && exp.profile==='1080p')
+        .map(exp=>({...exportView(state,exp),error:state.jobs[exp.jobId]?.error}));
+      return json(res,view);
+    }
     const input = await readJson(req);
     if (is('drafts', ':', 'revisions') && method === 'POST') {
       const result = store.change(state => changeRevision(state, key, input, user));
@@ -741,7 +753,7 @@ async function api(req, res, url, parts) {
     projectAccess(state, exp.projectId, user);
     if (is('exports', ':') && method === 'GET') return json(res, exportView(state, exp));
     if (is('exports', ':', 'publish') && method === 'POST') {
-      await readJson(req);
+      const request=await readJson(req);
       const publication = store.change(state => {
         const draft = get(state.drafts, exp.draftId);
         const job = get(state.jobs, exp.jobId);
@@ -749,15 +761,28 @@ async function api(req, res, url, parts) {
         const sameSnapshot = exp.approvalId ? draft.approval?.id === exp.approvalId : exp.previewJobId === draft.jobId;
         need(sameSnapshot && job.status === 'succeeded' && dated(job),
           409, 'export_required', '须从已批准版本成功导出后才能发布');
-        if (project.publication?.exportId === exp.id) return project.publication;
+        const publisher=readSession(req,state);
+        need(canTeach(publisher),403,'forbidden','发布需要有效的教学者或管理员账号。');
+        projectAccess(state,exp.projectId,publisher);
+        if(Object.hasOwn(request,'stepRevision')){
+          const list=draftStepsView(state,draft.id,publisher);
+          need(request.previewJobId===list.previewJobId && request.stepRevision===list.revision,409,'steps_changed','步骤清单已更新，请刷新后再发布。');
+        }
+        function attachVersion(pub){
+          const ready=attachStepDocument(state,project,pub,dir);
+          if(Object.hasOwn(request,'stepDocumentId'))need((ready.stepDocumentId??null)===request.stepDocumentId,
+            409,'steps_changed','步骤 PDF 已更新，请刷新成片预览，核对下载内容后再发布。');
+          return ready;
+        }
+        project.watchToken??=id('watch');
+        if (project.publication?.exportId === exp.id) return attachVersion(project.publication);
         const published = {
           id: id('pub'), projectId: project.id, draftId: draft.id, exportId: exp.id,
-          url: jobView(job).mediaUrl, publishedAt: now(), publishedBy: user.userId,
+          url: '/api/media/exports/'+exp.id, publishedAt: now(), publishedBy: user.userId,
         };
-        project.watchToken??=id('watch');
         project.publication = published;
         project.publications.push(published);
-        return published;
+        return attachVersion(published);
       });
       return json(res, publication);
     }
@@ -881,7 +906,7 @@ async function handleRequest(req, res) {
     const url = new URL(req.url, 'http://127.0.0.1');
     const path = decodeURIComponent(url.pathname);
     const local=localAccountHost(req);
-    const remoteAccount=['/login','/login.js','/account.css','/mayi-ui.css','/api/session','/api/auth/status'].includes(path);
+    const remoteAccount=['/login','/login.js','/account.css','/mayi-ui.css','/api/session','/api/auth/status'].includes(path) || remoteInteractionPath(path);
     if(lanDeployment)checkLanOrigin(req, path);
     if(!lanDeployment && !local && publicBase?.protocol==='https:' && !trustedHttps(req) &&
         (path.startsWith('/watch/') || remoteAccount)){

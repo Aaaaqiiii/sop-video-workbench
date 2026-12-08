@@ -10,9 +10,9 @@ const deploy = join(root, 'deployment'), stage = join(root, 'work', 'installer-b
 const toolsRoot = join(root, 'work', 'installer-tools');
 const wix = process.env.WIX3_BIN || join(toolsRoot, 'wix314');
 const csc = join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
-const version = '1.0.2', packageName = '工序教学视频制作工作台';
+const version = '1.1.1', packageName = '工序教学视频制作工作台';
 const icon = join(deploy, 'Workbench.ico');
-const msi = join(stage, 'PumpSopWorkbench.msi'), output = join(root, 'outputs', packageName + '-主机安装.exe');
+const msi = join(stage, 'PumpSopWorkbench.msi'), output = join(root, 'outputs', packageName + '-' + version + '-主机安装.exe');
 mkdirSync(stage, { recursive:true }); mkdirSync(dirname(output), {recursive:true});
 function run(bin, args) {
   const res = spawnSync(bin, args, {cwd:stage, windowsHide:true, stdio:'inherit'});
@@ -51,7 +51,7 @@ const bin = join(stage,'SopHost.exe');
 run(csc,['/nologo','/target:winexe','/platform:x64','/optimize+','/utf8output','/codepage:65001',
   '/win32manifest:'+join(deploy,'application.manifest'), '/win32icon:'+icon, '/out:'+bin,
   ...['System.Windows.Forms','System.Drawing','System.ServiceProcess','System.Xml.Linq','System.Security','Microsoft.CSharp','System.Management'].map(x=>'/r:'+x+'.dll'),
-  ...['Controller.cs','HostService.cs','LanCertificate.cs'].map(x=>join(deploy,x))]);
+  ...['Controller.cs','HostService.cs','LanCertificate.cs','DataMigration.cs'].map(x=>join(deploy,x))]);
 
 const files = new Map();
 function file(dest,source) {
@@ -67,11 +67,12 @@ function tree(dest,src,skip=()=>false) {
   }
 }
 const app = join(root,'app-4318');
-for (const name of ['accounts.mjs','assembly.mjs','cards.mjs','deepseek-key.mjs','detail.mjs','dubbing.mjs','enhance_detail.py','index.mjs','media.mjs','narration.mjs','overlays.py','package.json','package-lock.json','state.mjs','transcribe.ps1','trash.mjs','watch.mjs','workflow.mjs'])
+for (const name of ['interactions.mjs','interaction-tables.mjs','step-documents.mjs','step_pdf.py','accounts.mjs','assembly.mjs','cards.mjs','deepseek-key.mjs','detail.mjs','dubbing.mjs','enhance_detail.py','index.mjs','media.mjs','narration.mjs','overlays.py','package.json','package-lock.json','state.mjs','transcribe.ps1','trash.mjs','watch.mjs','workflow.mjs'])
   file('app-4318/server/'+name,join(app,'server',name));
 tree('app-4318/server/node_modules',join(app,'server','node_modules'),d=>['.bin','.package-lock.json','.github','test','tests','example','examples'].includes(d.name));
 tree('app-4318/web',join(app,'web'),(d,path)=>path.includes('/pixel-toggle/') && !['PixelToggleEngine.js','vanilla.js','README.md','demo.js','index.html','demo.html'].includes(d.name));
 file('SopHost.exe',bin);
+file('verify-data.mjs',join(deploy,'verify-data.mjs'));
 file('runtime/node.exe',process.execPath);
 file('runtime/fonts/NotoSansSC.ttf',font);
 tree('licenses',join(deploy,'licenses'));
@@ -117,7 +118,7 @@ const source='<?xml version="1.0" encoding="utf-8"?><Wix xmlns="http://schemas.m
   '<Feature Id="Main" Title="工序教学视频制作工作台 · 主机" Level="1">'+dests.map(p=>'<ComponentRef Id="C'+sha(p).slice(0,24)+'"/>').join('')+'</Feature></Product></Wix>';
 writeFileSync(join(stage,'app.wxs'),source);
 run(join(wix,'candle.exe'),['-nologo','-arch','x64','-out',join(stage,'app.wixobj'),join(stage,'app.wxs')]);
-run(join(wix,'light.exe'),['-nologo','-sval','-spdb','-reusecab','-cc',join(stage,'cabinets'),'-out',msi,join(stage,'app.wixobj')]);
+run(join(wix,'light.exe'),['-nologo','-sval','-spdb','-out',msi,join(stage,'app.wixobj')]);
 const hash=(await fileHash(msi)).toUpperCase();
 writeFileSync(join(stage,'PayloadInfo.cs'),'internal static class PayloadInfo { internal const string Hash = "'+hash+'"; }');
 run(csc,['/nologo','/target:winexe','/platform:x64','/optimize+','/utf8output','/codepage:65001','/win32manifest:'+join(deploy,'application.manifest'),

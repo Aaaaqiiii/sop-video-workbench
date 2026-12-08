@@ -1,0 +1,24 @@
+.watch-interaction,.watch-history{line-height:1.55;overflow-wrap:anywhere}
+.watch-interaction{border-top:1px solid var(--line,#7776);padding:1rem 1.25rem}
+.watch-interaction h3{margin:1rem 0 .5rem;font-size:1.1rem}
+.watch-interaction summary,.watch-history summary{cursor:pointer}
+.watch-interaction summary:focus-visible,.watch-history summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.watch-since{margin-inline-start:.65rem;font-weight:normal;opacity:.76}
+.watch-scope{padding-top:.75rem}
+.watch-comments ul,.watch-records{margin:.5rem 0;padding:0;list-style:none}
+.watch-comments li,.watch-records li{padding:.5rem 0;border-bottom:1px solid var(--line,#7775)}
+.watch-comments li p{white-space:pre-wrap;margin:.2rem 0}
+.watch-comment-head{display:flex;gap:.6rem;align-items:center}
+.watch-comment-head small{opacity:.76}
+.watch-comment-head button{margin-left:auto}
+.watch-interaction form{display:grid;justify-items:start;gap:.5rem;margin-top:.85rem}
+.watch-interaction form label,.watch-interaction textarea{box-sizing:border-box;width:100%}
+.watch-interaction textarea{display:block;margin-top:.35rem;padding:.6rem .75rem;color:inherit;background:transparent;border:1px solid var(--line,#888);border-radius:.4rem;font:inherit;resize:vertical}
+.watch-interaction button,.watch-history button,.watch-interaction select{font:inherit}
+.watch-interaction .watch-message:empty,.watch-history .watch-message:empty{display:none}
+.watch-interaction [hidden],.watch-history [hidden]{display:none!important}
+.watch-interaction .watch-more-comments{margin:.3rem 0}
+.watch-history a{color:inherit;text-decoration:underline;text-underline-offset:.15em}
+.account-page .watch-history{padding:1rem 1.25rem;margin-bottom:1rem}
+.watch-history summary{font-weight:600}
+@media(max-width:540px){.watch-interaction{padding:1rem .75rem}.watch-since{font-size:.76rem}}

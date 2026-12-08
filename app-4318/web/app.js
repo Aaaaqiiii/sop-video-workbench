@@ -3,6 +3,7 @@ import {initEditor,loadNotes,closeEditor,recordingActive} from './editor.js';
 import {initProduction,refreshProduction,onDubbing,leaveDubbing,activeDubId,showShare,addFiles,waitForWorkspace} from './production.js';
 import {videoAccept,videoFormatHint} from './video-files.mjs';
 import {initReview,showDraft,leaveReview,createDraft} from './review.js';
+import {showInteraction} from './interaction.js';
 let projects=[],pane='',paneEpoch=0;
 const referenceHash='7dd983f485489ef8ed7f418d76ab201433f5631e490eb986bc0232af88b0549b';
 const software=p=>p.source?.sha256===referenceHash || /^T-500ULTRA$/i.test(p.model?.trim());
@@ -63,7 +64,7 @@ async function versions(stillCurrent=()=>true){
 async function showPane(next,versionId){
   if(pane==='source' && next!=='source' && !mayLeave()) return;
   if(pane==='source' && next!=='source') closeEditor();
-  if(pane==='review' && next!=='review')leaveReview();
+  if(pane==='review' && next!=='review' && !leaveReview())return;
   if(pane==='dubbing' && next==='dubbing')return;
   const token=++paneEpoch;
   const fromDubbing=pane==='dubbing';
@@ -87,14 +88,27 @@ async function showPane(next,versionId){
   else if(pane==='review'){
     await showDraft(versionId,true);
   }else if(pane==='published') {
-    await versions(()=>token===paneEpoch);
+    const [project]=await Promise.all([api(pp('')),versions(()=>token===paneEpoch)]);
     if(token!==paneEpoch)return;
-    const d=app.versions.find(v=>v.id===app.project.publishedVersionId);
-    const url=d?.exportUrl || d?.url;
+    const pub=project.publication;
+    const d=app.versions.find(v=>v.id===pub?.draftId);
+    const url=pub?.url;
     media($('publicVideo'),url);
     $('publicVersion').textContent=d?'当前发布版本 V'+d.version:'';
-    if(d && app.role!=='viewer')await showShare();
     $('publicInfo').innerHTML=safeLink(url)?'<a href="'+esc(safeLink(url))+'" target="_blank" rel="noopener">打开正式 MP4 ↗</a>':'暂无可播放的发布版本。';
+    if(pub?.stepDocumentUrl && /^\/watch\/watch_[a-f0-9-]+\/steps\.pdf$/.test(pub.stepDocumentUrl)){
+      const pdf=document.createElement('a');
+      pdf.href=pub.stepDocumentUrl+'?export='+encodeURIComponent(pub.exportId);pdf.textContent='下载步骤 PDF';pdf.download='';
+      $('publicInfo').append('　',pdf);
+    }
+    let interaction=$('publishedInteraction');
+    if(!interaction){
+      interaction=document.createElement('div');interaction.id='publishedInteraction';
+      $('publicInfo').after(interaction);
+    }
+    if(safeLink(url))showInteraction(interaction,project.id,pub.exportId);
+    else interaction.replaceChildren();
+    if(d && app.role!=='viewer')await showShare();
   }
 }
 async function loadProject(id){
@@ -245,6 +259,10 @@ async function start(){
   app.role=session.role;app.userId=session.userId;$('signedIn').hidden=false;
   $('signedName').textContent=session.displayName+'（'+({admin:'超级管理员',teacher:'教学者',viewer:'观看者'})[app.role]+'）';
   $('accountLink').textContent=app.role==='viewer'?'我的账号':'账号管理';$('noteAiSettings').hidden=app.role!=='admin';
+  const historyLink=document.createElement('a');
+  historyLink.href='/account#history';historyLink.textContent='我的浏览记录';
+  historyLink.onclick=e=>{if(!mayLeave())e.preventDefault();};
+  $('accountLink').after(historyLink);
   const id=new URLSearchParams(location.search).get('p');
   if(id) return loadProject(id);
   await loadLibrary();

@@ -18,6 +18,8 @@
       <label id="nameField" hidden>姓名<input id="displayName" class="ui-field" autocomplete="name" maxlength="60"></label>
       <label>密码<input id="password" class="ui-field" type="password" autocomplete="current-password" maxlength="128" required></label>
       <label id="repeatField" hidden>确认密码<input id="repeat" class="ui-field" type="password" autocomplete="new-password"></label>
+      <label id="rememberField" hidden><input type="checkbox" id="rememberDevice"> 在这台个人设备上保持登录 30 天</label>
+      <p id="sessionHint" class="account-feedback" hidden></p>
       <p id="error" class="account-feedback" role="alert"></p>
       <button id="submit" type="submit" class="ui-button ui-button--primary">登录</button>
     </form>

@@ -1,6 +1,7 @@
 import {validSpeed} from '../web/playback-speed.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import {createInteractionTables} from './interaction-tables.mjs';
 import {magnifies} from '../web/freeze-layout.mjs';
 
 export const id = prefix => prefix + '_' + randomUUID();
@@ -37,18 +38,17 @@ export function stateStore(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;');
   db.exec('CREATE TABLE IF NOT EXISTS demo_state (id INTEGER PRIMARY KEY CHECK (id=1), json TEXT NOT NULL)');
+  createInteractionTables(db);
   const initial = Object.fromEntries(['projects', 'uploads', 'assets', 'annotations', 'annotationHistory',
     'drafts', 'jobs', 'exports', 'proposals', 'sessions'].map(key => [key, {}]));
   db.prepare('INSERT OR IGNORE INTO demo_state VALUES (1, ?)').run(JSON.stringify(initial));
   const query = db.prepare('SELECT json FROM demo_state WHERE id=1');
   const write = db.prepare('UPDATE demo_state SET json=? WHERE id=1');
   const read = () => JSON.parse(query.get().json);
-  const change = fn => {
-    db.exec('BEGIN IMMEDIATE');
+  const transact = (writeMode,fn) => {
+    db.exec(writeMode?'BEGIN IMMEDIATE':'BEGIN');
     try {
-      const state = read();
-      const result = fn(state);
-      write.run(JSON.stringify(state));
+      const result = fn();
       db.exec('COMMIT');
       return result;
     } catch (error) {
@@ -56,7 +56,14 @@ export function stateStore(path) {
       throw error;
     }
   };
-  return { read, change, close: () => db.close() };
+  const change = fn => transact(true,()=>{
+    const state=read();
+    const result=fn(state,db);
+    write.run(JSON.stringify(state));
+    return result;
+  });
+  const interact = (writeMode,fn) => transact(writeMode,()=>fn(read(),db));
+  return { read, change, interact, close: () => db.close() };
 }
 
 export const usesNoteOverlay = kind => ['freezeZoom','slow','zoomRange','pause'].includes(kind);

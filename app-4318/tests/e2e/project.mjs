@@ -10,7 +10,7 @@ import {openBrowser} from './browser.mjs';
 import {ffmpeg, ffmpegPath} from '../../server/media.mjs';
 
 export async function withVideoProject(run,{withAudio=false,sourceFile,micFile,projectName="工作台测试"}={}) {
-  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const root = process.env.SOP_TEST_APP_ROOT || fileURLToPath(new URL('../../', import.meta.url));
   const temp = await mkdtemp(join(tmpdir(), 'sop-editor-test-'));
   const socket = createServer();
   socket.listen(0, '127.0.0.1');
